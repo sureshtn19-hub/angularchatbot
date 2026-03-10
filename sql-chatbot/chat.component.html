@@ -1,0 +1,127 @@
+<div class="chat-container">
+  <div class="chat-header">
+    <div class="header-content">
+      <h1 class="header-title">
+        <span class="icon">💬</span>
+        SQL Query Assistant
+      </h1>
+      <p class="header-subtitle">Powered by AI • Connected to Oracle Database</p>
+    </div>
+  </div>
+
+  <div class="messages-wrapper">
+    <div class="messages-container" #messagesContainer>
+      <div *ngFor="let message of messages; let i = index"
+           class="message-group"
+           [class.user-message]="message.sender === 'user'"
+           [class.bot-message]="message.sender === 'bot'"
+           [@messageEnter]>
+
+        <!-- User Message -->
+        <div *ngIf="message.sender === 'user'" class="user-bubble">
+          {{ message.text }}
+        </div>
+
+        <!-- Bot Message: Loading -->
+        <div *ngIf="message.sender === 'bot' && message.isLoading" class="bot-bubble loading">
+          <div class="typing-indicator">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <p>Processing your query...</p>
+        </div>
+
+        <!-- Bot Message: Text/Error -->
+        <div *ngIf="message.sender === 'bot' && !message.isLoading && message.type !== 'table'"
+             class="bot-bubble"
+             [class.error-bubble]="message.type === 'error'">
+          {{ message.text }}
+        </div>
+
+        <!-- Bot Message: Table -->
+        <div *ngIf="message.sender === 'bot' && message.type === 'table' && message.tableData"
+             class="bot-bubble table-bubble"
+             [@tableEnter]>
+          <div class="table-header">
+            <h3>Query Results</h3>
+            <span class="record-count">{{ message.tableData.count }} records</span>
+            <button class="export-btn" (click)="exportAsCSV(message.tableData)" title="Export as CSV">
+              ⬇️ CSV
+            </button>
+          </div>
+
+          <p class="table-summary">{{ message.text }}</p>
+
+          <div class="table-wrapper">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th *ngFor="let column of message.tableData.columns" class="column-header">
+                    {{ column }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of getVisibleRows(message.tableData.rows)" class="data-row">
+                  <td *ngFor="let column of message.tableData.columns" class="data-cell">
+                    {{ row[column] }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div *ngIf="hasMoreRows(message.tableData.rows)" class="more-rows-notice">
+            <p>... and {{ getHiddenRowCount(message.tableData.rows) }} more rows</p>
+            <p class="hint">Use "Show top N records" in your query for specific limits</p>
+          </div>
+
+          <div *ngIf="message.tableData.executionTime" class="execution-info">
+            <small>⚡ Executed in {{ message.tableData.executionTime }}ms</small>
+          </div>
+        </div>
+
+        <div class="message-time">{{ formatTime(message.timestamp) }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-input-area">
+    <form (ngSubmit)="sendMessage()" class="input-form">
+      <div class="input-wrapper">
+        <input
+          type="text"
+          [formControl]="messageControl"
+          placeholder="Ask me anything... (e.g., 'Show all customers in New York')"
+          class="message-input"
+          [disabled]="isLoading"
+          (keydown.enter)="!isLoading && messageControl.valid && sendMessage()">
+        
+        <button
+          type="submit"
+          class="send-button"
+          [disabled]="isLoading || !messageControl.valid"
+          [class.loading]="isLoading">
+          <span *ngIf="!isLoading">Send →</span>
+          <span *ngIf="isLoading" class="spinner"></span>
+        </button>
+      </div>
+    </form>
+    
+    <div *ngIf="!isChatActive" class="suggestions">
+      <p class="suggestions-label">Try asking:</p>
+      <div class="suggestion-chips">
+        <button class="suggestion-chip" (click)="messageControl.setValue('List all employees'); sendMessage()">
+          📊 List all employees
+        </button>
+        <button class="suggestion-chip" (click)="messageControl.setValue('Show sales by region'); sendMessage()">
+          📈 Show sales by region
+        </button>
+        <button class="suggestion-chip" (click)="messageControl.setValue('Find top 10 customers'); sendMessage()">
+          ⭐ Find top 10 customers
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
